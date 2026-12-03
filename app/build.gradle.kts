@@ -36,7 +36,7 @@ abstract class GitExecutor @Inject constructor(private val execOperations: ExecO
 val gitExecutor = objects.newInstance(GitExecutor::class.java)
 val gitCommitCount = gitExecutor.execute("git rev-list HEAD --count", rootDir).toInt()
 val gitCommitHash = gitExecutor.execute("git rev-parse --verify --short HEAD", rootDir)
-val verName = "v5.1"
+val verName = "v5.2"
 
 android {
     namespace = "org.matrix.teesim"
@@ -226,6 +226,14 @@ androidComponents {
                 group = "TEESimulatorTS Module Packaging"
                 description = "Prepares all files for the ${variant.name} module zip."
 
+                // The version stamped into module.prop below is an expand() argument, and Gradle
+                // does not track those as inputs: with the template unchanged the task stays
+                // up-to-date across a commit and the module keeps reporting the hash it was first
+                // staged at — in the manager, in the WebUI and in a bug report. Declaring it makes
+                // a new commit re-stage the file.
+                val moduleVer = "$verName ($gitCommitCount-$gitCommitHash-${variant.name})"
+                inputs.property("moduleVersion", moduleVer)
+
                 // Reject a WebUI JS syntax error before it ships (no-op when node is absent).
                 dependsOn(checkWebrootJs)
 
@@ -281,8 +289,7 @@ androidComponents {
                     include("module.prop")
                     expand(
                         "REPLACEMEVERCODE" to gitCommitCount.toString(),
-                        "REPLACEMEVER" to
-                            "$verName ($gitCommitCount-$gitCommitHash-${variant.name})",
+                        "REPLACEMEVER" to moduleVer,
                     )
                 }
 
